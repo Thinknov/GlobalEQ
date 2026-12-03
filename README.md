@@ -1,0 +1,2 @@
+# GlobalEQ
+Equalizer for LiveContainer
