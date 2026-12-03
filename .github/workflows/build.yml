@@ -1,0 +1,28 @@
+name: Build GlobalEQ
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract and test source
+        run: |
+          unzip -q GlobalEQ-v0.2-source.zip -d geq-src
+          cd geq-src
+          clang -Wall -Wextra -Werror -O2 DSP.c tests/test_dsp.c -lm -o /tmp/test-geq
+          /tmp/test-geq
+      - name: Build iOS dylib
+        run: bash geq-src/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlobalEQ-ios-arm64
+          path: |
+            geq-src/build/GlobalEQ.dylib
+            geq-src/build/GlobalEQ.json
+            geq-src/build/fishhook-revision.txt
+          if-no-files-found: error
