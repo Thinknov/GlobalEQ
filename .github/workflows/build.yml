@@ -1,8 +1,11 @@
-name: Build GlobalEQ
+name: Build GlobalVolume
 on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'GlobalVolume-v1.0-source.zip'
+      - '.github/workflows/build.yml'
 permissions:
   contents: read
 jobs:
@@ -12,17 +15,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Extract and test source
         run: |
-          unzip -q GlobalEQ-v0.2-source.zip -d geq-src
-          cd geq-src
-          clang -Wall -Wextra -Werror -O2 DSP.c tests/test_dsp.c -lm -o /tmp/test-geq
-          /tmp/test-geq
-      - name: Build iOS dylib
-        run: bash geq-src/build.sh
+          unzip -q GlobalVolume-v1.0-source.zip -d gv-src
+          cd gv-src
+          clang -std=c11 -Wall -Wextra -Werror -O2 src/Gain.c tests/test_gain.c -lm -pthread -o /tmp/gv-gain
+          /tmp/gv-gain
+          clang -Wall -Wextra -Werror -O2 src/Gain.c src/PCM.c tests/test_pcm.c -framework AudioToolbox -o /tmp/gv-pcm
+          /tmp/gv-pcm
+      - name: Build iOS arm64 dylib
+        run: bash gv-src/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: GlobalEQ-ios-arm64
+          name: GlobalVolume-v1.0-ios-arm64
           path: |
-            geq-src/build/GlobalEQ.dylib
-            geq-src/build/GlobalEQ.json
-            geq-src/build/fishhook-revision.txt
+            gv-src/build/GlobalVolume.dylib
+            gv-src/build/fishhook-revision.txt
+            gv-src/build/SHA256.txt
           if-no-files-found: error
