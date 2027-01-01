@@ -3,26 +3,50 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - 'GlobalVolume-v1.0-source.zip'
-      - '.github/workflows/build.yml'
+
 permissions:
   contents: read
+
 jobs:
   build:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Extract and test source
+
+      - name: Extract and fix source
         run: |
           unzip -q GlobalVolume-v1.0-source.zip -d gv-src
+          cd gv-src
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("build.sh")
+          s = p.read_text()
+          if "-framework CoreGraphics" not in s:
+              s = s.replace("-framework CoreAudio", "-framework CoreAudio -framework CoreGraphics")
+          p.write_text(s)
+
+          p = Path("src/GlobalVolume.m")
+          s = p.read_text()
+          if "atomic_uint gv_obj_hooks = 0;" not in s:
+              s = s.replace('#import <UIKit/UIKit.h>', '#import <UIKit/UIKit.h>\natomic_uint gv_obj_hooks = 0;')
+          p.write_text(s)
+          PY
+
+          grep CoreGraphics build.sh
+          grep "atomic_uint gv_obj_hooks" src/GlobalVolume.m
+
+      - name: Test gain and PCM
+        run: |
           cd gv-src
           clang -std=c11 -Wall -Wextra -Werror -O2 src/Gain.c tests/test_gain.c -lm -pthread -o /tmp/gv-gain
           /tmp/gv-gain
           clang -Wall -Wextra -Werror -O2 src/Gain.c src/PCM.c tests/test_pcm.c -framework AudioToolbox -o /tmp/gv-pcm
           /tmp/gv-pcm
+
       - name: Build iOS arm64 dylib
         run: bash gv-src/build.sh
+
       - uses: actions/upload-artifact@v4
         with:
           name: GlobalVolume-v1.0-ios-arm64
